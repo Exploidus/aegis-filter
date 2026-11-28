@@ -123,24 +123,18 @@ impl HInfinityFilter1D {
 
         let gamma_sq = self.gamma * self.gamma;
 
-        // Bounded-real Riccati denominator term (Simon 2006, Eq. 11.45):
-        // D = 1 - (1.0 / gamma^2) * P + (H^2 * P) / R  where H = 1.0
+        // Bounded-real Riccati denominator (Simon 2006, Eq. 11.45) with H = 1.0
         let d = 1.0 - (self.p / gamma_sq) + (self.p / self.r);
 
-        // If the H-infinity bound is violated, the minimax bound cannot be guaranteed
         if d <= 1e-12 || !d.is_finite() {
             return Err(FilterError::NumericalInstability);
         }
 
-        // H-infinity Gain (Simon 2006, Eq. 11.46):
-        // K = P / (R * D)
         let k = self.p / (self.r * d);
 
-        // State update
         let residual = measurement - self.x;
         self.x += k * residual;
 
-        // Covariance update: P = P / D (Simon 2006, Eq. 11.47)
         self.p /= d;
 
         if self.p < 1e-15 {
@@ -244,7 +238,7 @@ impl AdaptiveFilter1D {
             return Err(FilterError::NonFiniteInput);
         }
 
-        // Store pre-update predicted covariance for Sage-Husa noise estimation
+        // Pre-update predicted covariance is required by Sage-Husa estimation.
         let p_prior = self.p;
         let y = z - self.x;
         let s = p_prior + self.r;
@@ -256,16 +250,12 @@ impl AdaptiveFilter1D {
         let k = p_prior / s;
         self.x += k * y;
 
-        // Joseph form update using prior covariance: P = (1-K)^2 * P_prior + K^2 * R
         let one_minus_k = 1.0 - k;
         self.p = (one_minus_k * one_minus_k * p_prior) + (k * k * self.r);
 
-        // Sage-Husa adaptive estimation of R:
-        // Instantaneous measurement noise estimate: R_sample = y^2 - P_prior
         let r_sample = y * y - p_prior;
         let r_sample_bounded = r_sample.clamp(1e-6, 1e6);
 
-        // Exponential moving average update
         self.r = (1.0 - self.alpha) * self.r + self.alpha * r_sample_bounded;
         self.r = self.r.clamp(1e-6, 1e6);
 

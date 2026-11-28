@@ -94,16 +94,13 @@ private:
    */
   void pose_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr msg);
 
-  // Subscriptions & Publishers
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
   rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr pose_sub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr health_pub_;
 
-  // Pre-allocated filter memory (Zero heap allocation in real-time execution path)
   AegisFusion4 fusion_engine_;
 
-  // Node parameters
   std::string frame_id_;
   std::string child_frame_id_;
   double initial_state_;
@@ -114,7 +111,6 @@ private:
   int max_consecutive_anomalies_;
   int auto_recovery_threshold_;
 
-  // Telemetry metrics
   uint64_t fused_count_{0};
   uint64_t gated_count_{0};
   uint64_t quarantine_count_{0};

@@ -18,7 +18,6 @@ mod scalar {
         #[test]
         fn filter_outlier_gating() {
             let mut filter = ScalarKalmanFilter::new(10.0, 1.0, 0.01, 0.5).unwrap();
-            // Adversarial spike — must be rejected by 3-sigma gating
             let err = filter.update(9999.0, Some(3.0));
             assert_eq!(err, Err(FilterError::MeasurementGated));
             assert!((filter.state() - 10.0).abs() < 1e-9);

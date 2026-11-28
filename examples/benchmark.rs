@@ -18,7 +18,6 @@ fn main() {
 
     const ITERATIONS: u64 = 1_000_000;
 
-    // 1. Benchmark: Scalar Kalman Filter (Joseph Form + Predict + Update)
     {
         let mut filter = ScalarKalmanFilter::new(0.0, 1.0, 0.01, 0.5).unwrap();
         let start = Instant::now();
@@ -34,7 +33,6 @@ fn main() {
         );
     }
 
-    // 2. Benchmark: H-Infinity Robust Minimax Filter
     {
         let mut h_inf = HInfinityFilter1D::new(0.0, 1.0, 0.01, 0.5, 5.0).unwrap();
         let start = Instant::now();
@@ -50,7 +48,6 @@ fn main() {
         );
     }
 
-    // 3. Benchmark: 2D Unscented Kalman Filter (Sigma Points Propagation)
     {
         let mut ukf = UnscentedKalmanFilter2D::new(
             [0.0, 0.0],

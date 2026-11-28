@@ -19,7 +19,6 @@ mod ukf {
             let _ = ukf.update(target, |x| x[0], None).unwrap();
         }
 
-        // After 30 updates the position estimate must be close to target
         assert!((ukf.x[0] - target).abs() < 0.3, "ukf.x[0] = {}", ukf.x[0]);
     }
 
@@ -43,7 +42,6 @@ mod ukf {
         let before = ukf.x[0];
         let res = ukf.update(z, |x| x[0] * x[0], None).unwrap();
 
-        // Update must move x[0] toward true_pos (3.0) from initial 3.5
         assert!(
             res[0] < before,
             "Expected x[0] to decrease toward 3.0, before={before}, after={}",
@@ -133,7 +131,6 @@ mod eskf {
         )
         .unwrap();
 
-        // Stationary IMU on Earth surface: accelerometer reads +1g upward reaction
         let accel = Vector3::new(0.0, 0.0, 9.80665);
         let gyro = Vector3::ZERO;
         let dt = 0.01;
@@ -142,7 +139,6 @@ mod eskf {
             eskf.predict(&accel, &gyro, dt).unwrap();
         }
 
-        // Stationary drone should remain at altitude 100m
         assert!((eskf.state().position.z - 100.0).abs() < 1e-4);
         assert!(eskf.state().velocity.norm() < 1e-4);
         assert!((eskf.state().attitude.w - 1.0).abs() < 1e-5);
@@ -167,14 +163,12 @@ mod eskf {
         )
         .unwrap();
 
-        // Legitimate GNSS position observation (sub-meter drift)
         let gnss_pos = Vector3::new(10.2, 5.1, -1.9);
         eskf.update_position(&gnss_pos, 0.25, None).unwrap();
 
         assert!((eskf.state().position.x - 10.2).abs() < 0.2);
         assert!((eskf.state().position.y - 5.1).abs() < 0.2);
 
-        // Adversarial GNSS spoofing / multipath spike (10,000 meters away)
         let spoofed_pos = Vector3::new(10000.0, 0.0, 0.0);
         let err = eskf.update_position(&spoofed_pos, 0.25, Some(3.0));
         assert_eq!(err, Err(FilterError::MeasurementGated));
@@ -189,11 +183,9 @@ mod fusion {
     #[test]
     fn consecutive_anomaly_reset() {
         let mut fusion = MultiSensorFusion1D::<2>::new(0.0, 1.0, 0.01).unwrap();
-        // Sensor requires 2 consecutive anomalies to quarantine
         let sensor = SensorSource::new(1, 0.2, 2).unwrap();
         fusion.register_sensor(sensor).unwrap();
 
-        // 1. First anomaly -> Gated
         let st1 = fusion
             .fuse(SensorMeasurement {
                 sensor_id: 1,
@@ -202,7 +194,6 @@ mod fusion {
             .unwrap();
         assert_eq!(st1, FusionStatus::Gated);
 
-        // 2. Interleaved healthy measurement -> Fused (breaks streak, resets anomaly_count)
         let st2 = fusion
             .fuse(SensorMeasurement {
                 sensor_id: 1,
@@ -211,7 +202,6 @@ mod fusion {
             .unwrap();
         assert_eq!(st2, FusionStatus::Fused);
 
-        // 3. Second anomaly (isolated, not consecutive) -> Gated, NOT Quarantined
         let st3 = fusion
             .fuse(SensorMeasurement {
                 sensor_id: 1,
@@ -228,7 +218,6 @@ mod fusion {
         let sensor = SensorSource::new(1, 0.5, 3).unwrap();
         fusion.register_sensor(sensor).unwrap();
 
-        // Force degenerate/singular variance
         fusion.p = -0.5;
         let err = fusion.fuse(SensorMeasurement {
             sensor_id: 1,

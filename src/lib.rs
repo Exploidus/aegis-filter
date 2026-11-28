@@ -30,6 +30,7 @@ pub mod eskf;
 pub mod ffi;
 pub mod fusion;
 pub mod linear;
+pub mod mekf;
 pub mod robust;
 pub mod simd;
 pub mod stats;
@@ -46,6 +47,10 @@ pub use fusion::{FusionStatus, MultiSensorFusion1D, SensorMeasurement, SensorSou
 pub use linear::{
     check_matrix_conditioning, invert_matrix, matrix_condition_number, matrix_norm_1,
     matrix_norm_frobenius, matrix_norm_inf, LinearKalmanFilter, ScalarKalmanFilter,
+};
+pub use mekf::{
+    quaternion_from_rotation_vector_exact, GibbsVector, MekfNoiseParameters,
+    MultiplicativeExtendedKalmanFilter, QUATERNION_DIVERGENCE_LIMIT, QUATERNION_NORM_TOLERANCE,
 };
 pub use robust::{AdaptiveFilter1D, HInfinityFilter1D};
 pub use simd::{joseph_form_covariance_update, matmul, matmul_transpose_b, propagate_covariance};

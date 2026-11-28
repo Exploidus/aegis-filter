@@ -26,7 +26,6 @@ AegisFilterNode::AegisFilterNode(const rclcpp::NodeOptions & options)
 
 void AegisFilterNode::initialize_node()
 {
-  // Declare parameters with safe fail-closed defaults
   this->declare_parameter<std::string>("frame_id", "odom");
   this->declare_parameter<std::string>("child_frame_id", "base_link");
   this->declare_parameter<double>("initial_state", 0.0);
@@ -37,7 +36,6 @@ void AegisFilterNode::initialize_node()
   this->declare_parameter<int>("max_consecutive_anomalies", 5);
   this->declare_parameter<int>("auto_recovery_threshold", 10);
 
-  // Retrieve parameters
   frame_id_ = this->get_parameter("frame_id").as_string();
   child_frame_id_ = this->get_parameter("child_frame_id").as_string();
   initial_state_ = this->get_parameter("initial_state").as_double();
@@ -48,7 +46,6 @@ void AegisFilterNode::initialize_node()
   max_consecutive_anomalies_ = this->get_parameter("max_consecutive_anomalies").as_int();
   auto_recovery_threshold_ = this->get_parameter("auto_recovery_threshold").as_int();
 
-  // Create real-time sensor subscriptions
   rclcpp::QoS qos_sensor = rclcpp::SensorDataQoS();
 
   imu_sub_ = this->create_subscription<sensor_msgs::msg::Imu>(
@@ -61,7 +58,6 @@ void AegisFilterNode::initialize_node()
     qos_sensor,
     std::bind(&AegisFilterNode::pose_callback, this, std::placeholders::_1));
 
-  // Create output publishers
   odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>(
     "/aegis/filtered_odometry",
     rclcpp::SystemDefaultsQoS());
@@ -73,7 +69,6 @@ void AegisFilterNode::initialize_node()
 
 void AegisFilterNode::initialize_filters()
 {
-  // Zero-allocation initialization of 4-channel Multi-Sensor Fusion FDIR engine
   AegisStatusCode rc = aegis_fusion4_init(
     &fusion_engine_,
     static_cast<aegis_real>(initial_state_),
@@ -85,7 +80,6 @@ void AegisFilterNode::initialize_filters()
     throw std::runtime_error("Aegis-Filter initialization failed");
   }
 
-  // Register primary pose/altimeter sensor with Chi-square innovation gating
   rc = aegis_fusion4_register_sensor(
     &fusion_engine_,
     SENSOR_PRIMARY_POSE,
@@ -110,15 +104,12 @@ void AegisFilterNode::imu_callback(const sensor_msgs::msg::Imu::ConstSharedPtr m
 
   rclcpp::Time current_time = msg->header.stamp;
 
-  // Calculate dynamic delta-t for prediction
   if (last_imu_time_.nanoseconds() > 0) {
     double dt = (current_time - last_imu_time_).seconds();
     if (dt > 0.0 && dt < 1.0) {
-      // Ingest vertical/linear acceleration as control input
       double accel_z = msg->linear_acceleration.z;
       aegis_real control_u = static_cast<aegis_real>(accel_z * dt);
 
-      // Perform state propagation via C-FFI
       AegisStatusCode rc = aegis_fusion4_predict(&fusion_engine_, control_u);
       if (rc != AEGIS_OK) {
         RCLCPP_WARN_THROTTLE(
@@ -139,11 +130,9 @@ void AegisFilterNode::pose_callback(const geometry_msgs::msg::PoseWithCovariance
     return;
   }
 
-  // Extract observation (e.g. altitude or position along measurement axis)
   aegis_real raw_measurement = static_cast<aegis_real>(msg->pose.pose.position.z);
   AegisFusionStatusCode fusion_status = AEGIS_FUSION_FUSED;
 
-  // Execute zero-copy Joseph-stabilized measurement update with FDIR gating
   AegisStatusCode rc = aegis_fusion4_fuse(
     &fusion_engine_,
     SENSOR_PRIMARY_POSE,
@@ -159,7 +148,6 @@ void AegisFilterNode::pose_callback(const geometry_msgs::msg::PoseWithCovariance
     return;
   }
 
-  // Handle FDIR outcomes
   switch (fusion_status) {
     case AEGIS_FUSION_FUSED:
       fused_count_++;
@@ -203,29 +191,24 @@ void AegisFilterNode::pose_callback(const geometry_msgs::msg::PoseWithCovariance
       break;
   }
 
-  // Read filtered state and covariance
   aegis_real filtered_state = aegis_fusion4_get_state(&fusion_engine_);
   aegis_real filtered_variance = aegis_fusion4_get_variance(&fusion_engine_);
   aegis_real sensor_health = aegis_fusion4_get_sensor_health(&fusion_engine_, SENSOR_PRIMARY_POSE);
 
-  // Construct and publish filtered Odometry message
   nav_msgs::msg::Odometry odom_msg;
   odom_msg.header.stamp = msg->header.stamp;
   odom_msg.header.frame_id = frame_id_;
   odom_msg.child_frame_id = child_frame_id_;
 
-  // Set position (preserve x and y from pose, replace z with high-integrity estimate)
   odom_msg.pose.pose.position.x = msg->pose.pose.position.x;
   odom_msg.pose.pose.position.y = msg->pose.pose.position.y;
   odom_msg.pose.pose.position.z = static_cast<double>(filtered_state);
   odom_msg.pose.pose.orientation = msg->pose.pose.orientation;
 
-  // Fill diagonal covariance (row-major 6x6 matrix, index 14 is z-variance)
   odom_msg.pose.covariance[14] = static_cast<double>(filtered_variance);
 
   odom_pub_->publish(odom_msg);
 
-  // Publish real-time sensor health metric
   std_msgs::msg::Float32 health_msg;
   health_msg.data = static_cast<float>(sensor_health);
   health_pub_->publish(health_msg);

@@ -88,12 +88,10 @@ mod err {
         let mut af = AdaptiveFilter1D::new(0.0, 1.0, 0.01, 0.5, 0.05).unwrap();
 
         for &val in &extreme_floats {
-            // Predict calls must never panic
             let _ = kf.predict(val);
             let _ = hinf.predict(val);
             let _ = af.predict(val);
 
-            // Update calls must return Result, never panic
             let _ = kf.update(val, Some(3.0));
             let _ = hinf.update(val);
             let _ = af.update(val);

@@ -356,20 +356,17 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
         measurement: &[Real; M],
         gate_threshold_sigma: Option<Real>,
     ) -> Result<[Real; S], FilterError> {
-        // Boundary check: non-finite measurements are rejected, like the 1D path.
         for &val in measurement.iter() {
             if !val.is_finite() {
                 return Err(FilterError::NonFiniteInput);
             }
         }
 
-        // Snapshot the pre-update state and covariance; the Joseph form must read P old.
         let x = self.x;
         let p = self.p;
         let h = self.h;
         let r = self.r;
 
-        // Innovation y = z - H x.
         let mut y = [0.0; M];
         for j in 0..M {
             let mut z_hat = 0.0;
@@ -379,10 +376,7 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             y[j] = measurement[j] - z_hat;
         }
 
-        // Innovation covariance S = H P H^T + R, then symmetrise it.
-        // Factoring H P H^T via intermediate HP = H * P:
-        // 1. HP = H * P (M x S) in O(M * S^2).
-        // Since P is symmetric (P = P^T), (H * P)^T = P * H^T.
+        // Factor H P H^T via HP = H * P; since P is symmetric, (HP)^T = P * H^T.
         let mut hp = [[0.0; S]; M];
         for j in 0..M {
             for i in 0..S {
@@ -394,7 +388,6 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // 2. S = (HP) * H^T + R (M x M) in O(M^2 * S).
         let mut s = [[0.0; M]; M];
         for j in 0..M {
             for k in 0..M {
@@ -413,12 +406,8 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // Invert S. A singular or ill-conditioned innovation covariance is a hard
-        // failure the caller can react to, rather than a panic.
         let s_inv = Self::invert_matrix(&s)?;
 
-        // Gating: Mahalanobis distance sqrt(y^T S^-1 y). For M = 1 this is |y|/sqrt(S),
-        // identical to the 1D gate.
         let effective_gate = match gate_threshold_sigma {
             Some(sigma) if sigma <= 0.0 => None,
             Some(sigma) => Some(sigma),
@@ -439,15 +428,12 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // Kalman gain K = P H^T S^-1  (S x M), computed using the factored HP transpose.
-        // 1. A = P H^T  (S x M) is the transpose of HP: A[i][l] = hp[l][i].
         let mut p_ht = [[0.0; M]; S];
         for i in 0..S {
             for l in 0..M {
                 p_ht[i][l] = hp[l][i];
             }
         }
-        // 2. K = A S^-1  (S x M):  K[i][j] = sum_l P_H_T[i][l] S^-1[l][j]
         let mut k = [[0.0; M]; S];
         for i in 0..S {
             for j in 0..M {
@@ -459,7 +445,6 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // State update x = x + K y.
         let mut x_new = x;
         for i in 0..S {
             let mut acc = 0.0;
@@ -469,8 +454,6 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             x_new[i] = x[i] + acc;
         }
 
-        // Joseph covariance update: P = (I - K H) P (I - K H)^T + K R K^T.
-        // I - K H is S x S.
         let mut e = [[0.0; S]; S];
         for i in 0..S {
             for j in 0..S {
@@ -482,12 +465,10 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // SIMD accelerated Joseph form update: O(S^3 + S^2 M + S M^2)
         let mut p_new = [[0.0; S]; S];
         crate::simd::joseph_form_covariance_update::<S, M>(&e, &p, &k, &r, &mut p_new);
 
-        // Symmetrise and floor the diagonals: the Joseph form can leave a tiny negative
-        // on the diagonal under round-off; flooring keeps P well-posed for the next step.
+        // Floor diagonals to prevent negative round-off under Joseph form.
         for i in 0..S {
             for j in i..S {
                 let avg = (p_new[i][j] + p_new[j][i]) * 0.5;
@@ -499,7 +480,6 @@ impl<const S: usize, const M: usize> LinearKalmanFilter<S, M> {
             }
         }
 
-        // Final guard: the update must not emit non-finite state or covariance.
         if !x_new.iter().all(|v| v.is_finite()) || !p_new.iter().flatten().all(|v| v.is_finite()) {
             return Err(FilterError::NumericalInstability);
         }
@@ -704,14 +684,12 @@ pub fn check_matrix_conditioning<const N: usize>(
         return Err(FilterError::InvalidParameter);
     }
 
-    // Check diagonal variances
     for i in 0..N {
         if m[i][i] <= 0.0 || !m[i][i].is_finite() {
             return Err(FilterError::InvalidCovariance);
         }
     }
 
-    // Check approximate symmetry
     let norm = matrix_norm_1(m);
     #[cfg(not(feature = "single-precision"))]
     let sym_tol = norm * 1e-12 + 1e-15;

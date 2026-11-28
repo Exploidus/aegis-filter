@@ -373,16 +373,13 @@ impl ErrorStateKalmanFilter {
             return Err(FilterError::NonFiniteInput);
         }
 
-        // 1. Unbias accelerometer and gyroscope readings
         let a_hat = accel_meas.sub(&self.state.accel_bias);
         let omega_hat = gyro_meas.sub(&self.state.gyro_bias);
 
-        // 2. Propagate nominal attitude via quaternion kinematics
         let delta_theta = omega_hat.scale(dt);
         let delta_q = Quaternion::from_rotation_vector(&delta_theta);
         let next_q = self.state.attitude.multiply(&delta_q).normalized()?;
 
-        // 3. Transform body acceleration to navigation frame and integrate velocity and position
         let a_nav = self.state.attitude.rotate_vector(&a_hat).add(&self.gravity);
         let next_pos = self
             .state
@@ -395,24 +392,21 @@ impl ErrorStateKalmanFilter {
         self.state.velocity = next_vel;
         self.state.attitude = next_q;
 
-        // 4. Construct error-state transition matrix F = I + F_c * dt
+        // Error-state transition matrix F = I + F_c * dt
         let mut f = [[0.0; 15]; 15];
         for i in 0..15 {
             f[i][i] = 1.0;
         }
 
-        // Position kinematics: d(pos)/d(vel) = dt * I_3
         f[0][3] = dt;
         f[1][4] = dt;
         f[2][5] = dt;
 
-        // Velocity kinematics: d(vel)/d(theta) = -R(q) * [a_hat]_x * dt
         let r = self.state.attitude.to_rotation_matrix();
         let ax = a_hat.x;
         let ay = a_hat.y;
         let az = a_hat.z;
 
-        // Skew-symmetric product: R * [a_hat]_x
         let r_ax = [
             [
                 r[0][1] * az - r[0][2] * ay,
@@ -434,11 +428,10 @@ impl ErrorStateKalmanFilter {
         for row in 0..3 {
             for col in 0..3 {
                 f[3 + row][6 + col] = -r_ax[row][col] * dt;
-                f[3 + row][9 + col] = -r[row][col] * dt; // d(vel)/d(accel_bias) = -R * dt
+                f[3 + row][9 + col] = -r[row][col] * dt;
             }
         }
 
-        // Attitude kinematics: d(theta)/d(theta) = I - [omega_hat]_x * dt
         f[6][7] = omega_hat.z * dt;
         f[6][8] = -omega_hat.y * dt;
         f[7][6] = -omega_hat.z * dt;
@@ -446,12 +439,10 @@ impl ErrorStateKalmanFilter {
         f[8][6] = omega_hat.y * dt;
         f[8][7] = -omega_hat.x * dt;
 
-        // d(theta)/d(gyro_bias) = -I * dt
         f[6][12] = -dt;
         f[7][13] = -dt;
         f[8][14] = -dt;
 
-        // 5. Construct discrete process noise covariance Q_d
         let mut q_d = [0.0; 15];
         let var_v = self.noise.accel_noise * self.noise.accel_noise * dt;
         let var_theta = self.noise.gyro_noise * self.noise.gyro_noise * dt;
@@ -471,7 +462,6 @@ impl ErrorStateKalmanFilter {
         q_d[13] = var_gb;
         q_d[14] = var_gb;
 
-        // 6. Covariance propagation: P_next = F * P * F^T + Q_d
         let mut next_cov = [[0.0; 15]; 15];
         crate::simd::propagate_covariance::<15>(&f, &self.cov, &q_d, &mut next_cov);
         self.cov = next_cov;
@@ -490,7 +480,6 @@ impl ErrorStateKalmanFilter {
             return Err(FilterError::NonFiniteInput);
         }
 
-        // 1. Innovation covariance: S = H * P * H^T + R
         let mut ph_t = [0.0; 15];
         for i in 0..15 {
             let mut sum = 0.0;
@@ -509,27 +498,23 @@ impl ErrorStateKalmanFilter {
             return Err(FilterError::SingularInnovation);
         }
 
-        // 2. Mahalanobis distance outlier gating: d^2 = y^2 / S
         let gate = gate_sigma.unwrap_or(DEFAULT_OUTLIER_GATE_SIGMA);
         let d2 = (y * y) / s;
         if d2 > (gate * gate) {
             return Err(FilterError::MeasurementGated);
         }
 
-        // 3. Kalman Gain: K = P * H^T / S
         let mut k_gain = [0.0; 15];
         let inv_s = 1.0 / s;
         for i in 0..15 {
             k_gain[i] = ph_t[i] * inv_s;
         }
 
-        // 4. Compute error state correction: delta_x = K * y
         let mut delta_x = [0.0; 15];
         for i in 0..15 {
             delta_x[i] = k_gain[i] * y;
         }
 
-        // 5. Inject error state into nominal state
         self.state.position.x += delta_x[0];
         self.state.position.y += delta_x[1];
         self.state.position.z += delta_x[2];
@@ -550,7 +535,6 @@ impl ErrorStateKalmanFilter {
         self.state.gyro_bias.y += delta_x[13];
         self.state.gyro_bias.z += delta_x[14];
 
-        // 6. Covariance update: P = (I - K*H) * P
         let mut next_cov = self.cov;
         for i in 0..15 {
             for j in 0..15 {
@@ -558,7 +542,6 @@ impl ErrorStateKalmanFilter {
             }
         }
 
-        // Symmetrize
         for i in 0..15 {
             for j in 0..i {
                 let avg = 0.5 * (next_cov[i][j] + next_cov[j][i]);
@@ -646,11 +629,9 @@ impl ErrorStateKalmanFilter {
             return Err(FilterError::NonFiniteInput);
         }
 
-        // Predicted body magnetic vector from navigation reference: h_pred = R(q)^T * mag_ref
         let h_pred = self.state.attitude.unrotate_vector(mag_ref_nav);
         let innovation = mag_body.sub(&h_pred);
 
-        // Measurement Jacobian with respect to error angle delta_theta: H = [h_pred]_x
         let hx = [
             0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, h_pred.z, -h_pred.y, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         ];

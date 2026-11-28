@@ -84,8 +84,6 @@ impl UnscentedKalmanFilter2D {
             return Err(FilterError::NumericalInstability);
         }
 
-        // Cholesky square root of (c * P): L * L^T = c * P
-        // For 2x2 matrix:
         let a = c * self.p[0][0];
         let b = c * self.p[0][1];
         let d = c * self.p[1][1];
@@ -101,7 +99,6 @@ impl UnscentedKalmanFilter2D {
         }
         let l11 = l11_sq.sqrt_val();
 
-        // L columns: col0 = [l00, l10], col1 = [0, l11]
         let mut sigma_points = [[0.0; 2]; 5];
         sigma_points[0] = self.x;
         sigma_points[1] = [self.x[0] + l00, self.x[1] + l10];
@@ -109,7 +106,6 @@ impl UnscentedKalmanFilter2D {
         sigma_points[3] = [self.x[0] - l00, self.x[1] - l10];
         sigma_points[4] = [self.x[0], self.x[1] - l11];
 
-        // Compute weights
         let mut wm = [0.0; 5];
         let mut wc = [0.0; 5];
 
@@ -132,7 +128,6 @@ impl UnscentedKalmanFilter2D {
     {
         let (wm, wc, sigma_points) = self.generate_sigma_points()?;
 
-        // Propagate sigma points through the non-linear dynamics
         let mut propagated_points = [[0.0; 2]; 5];
         for (dst, &pt) in propagated_points.iter_mut().zip(sigma_points.iter()) {
             let out = transition_fn(pt, dt);
@@ -142,7 +137,6 @@ impl UnscentedKalmanFilter2D {
             *dst = out;
         }
 
-        // Compute predicted mean: x_pred = sum(wm[i] * chi[i])
         let x_pred = propagated_points
             .iter()
             .zip(wm.iter())
@@ -150,7 +144,6 @@ impl UnscentedKalmanFilter2D {
                 [acc[0] + w * pt[0], acc[1] + w * pt[1]]
             });
 
-        // Compute predicted covariance: P_pred = sum(wc[i] * (chi[i] - x_pred) * (chi[i] - x_pred)^T) + Q
         let mut p_pred = [[0.0; 2]; 2];
         for (pt, &w) in propagated_points.iter().zip(wc.iter()) {
             let dx0 = pt[0] - x_pred[0];
@@ -167,7 +160,6 @@ impl UnscentedKalmanFilter2D {
         p_pred[1][0] += self.q[1][0];
         p_pred[1][1] += self.q[1][1];
 
-        // Symmetrize
         let p_sym = (p_pred[0][1] + p_pred[1][0]) * 0.5;
         p_pred[0][1] = p_sym;
         p_pred[1][0] = p_sym;
@@ -193,7 +185,6 @@ impl UnscentedKalmanFilter2D {
 
         let (wm, wc, sigma_points) = self.generate_sigma_points()?;
 
-        // Map sigma points into measurement space
         let mut gamma = [0.0; 5];
         for (dst, &pt) in gamma.iter_mut().zip(sigma_points.iter()) {
             let g = observe_fn(pt);
@@ -203,13 +194,11 @@ impl UnscentedKalmanFilter2D {
             *dst = g;
         }
 
-        // Predicted measurement: z_pred = sum(wm[i] * gamma[i])
         let z_pred = gamma
             .iter()
             .zip(wm.iter())
             .fold(0.0, |acc, (&g, &w)| acc + w * g);
 
-        // Innovation covariance: S = sum(wc[i] * (gamma[i] - z_pred)^2) + R
         let mut s = self.r;
         for (&g, &w) in gamma.iter().zip(wc.iter()) {
             let dz = g - z_pred;
@@ -220,10 +209,8 @@ impl UnscentedKalmanFilter2D {
             return Err(FilterError::SingularInnovation);
         }
 
-        // Innovation residual
         let y = measurement - z_pred;
 
-        // Outlier rejection
         if let Some(gate) = gate_sigma {
             if gate > 0.0 {
                 let normalized_err = y.abs_val() / s.sqrt_val();
@@ -233,7 +220,6 @@ impl UnscentedKalmanFilter2D {
             }
         }
 
-        // Cross-covariance: P_xz = sum(wc[i] * (chi[i] - x) * (gamma[i] - z_pred))
         let mut p_xz = [0.0; 2];
         for (&pt, (&g, &w)) in sigma_points.iter().zip(gamma.iter().zip(wc.iter())) {
             let dz = g - z_pred;
@@ -242,21 +228,17 @@ impl UnscentedKalmanFilter2D {
             p_xz[1] += w * (pt[1] - self.x[1]) * dz;
         }
 
-        // Kalman Gain: K = P_xz / S
         let k0 = p_xz[0] / s;
         let k1 = p_xz[1] / s;
 
-        // State update
         self.x[0] += k0 * y;
         self.x[1] += k1 * y;
 
-        // Covariance update: P = P - K * S * K^T
         self.p[0][0] -= k0 * k0 * s;
         self.p[0][1] -= k0 * k1 * s;
         self.p[1][0] -= k1 * k0 * s;
         self.p[1][1] -= k1 * k1 * s;
 
-        // Ensure floor and symmetry
         let p_sym = (self.p[0][1] + self.p[1][0]) * 0.5;
         self.p[0][1] = p_sym;
         self.p[1][0] = p_sym;

@@ -15,13 +15,11 @@ mod tests {
         assert_eq!(stats.max(), Some(4.0));
         assert!((stats.peak_to_peak().unwrap() - 2.0).abs() < 1e-9);
 
-        // Push more samples to exceed window capacity of 4
         stats.push(6.0).unwrap();
         stats.push(8.0).unwrap();
         assert_eq!(stats.len(), 4);
         assert!((stats.mean().unwrap() - 5.0).abs() < 1e-9);
 
-        // Overwrite oldest (2.0) with 10.0 -> window has [10, 4, 6, 8], mean = 7.0
         stats.push(10.0).unwrap();
         assert_eq!(stats.len(), 4);
         assert!((stats.mean().unwrap() - 7.0).abs() < 1e-9);

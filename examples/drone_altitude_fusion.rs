@@ -47,7 +47,6 @@ fn main() {
     );
 
     for step in 1..=total_steps {
-        // 1. Simulate true physical drone dynamics (Hover + Wind gust disturbance)
         let true_altitude = if (14..=18).contains(&step) {
             // Wind gust pushing drone upwards, reaching peak at step 16 and settling back
             let gust_offset = (std::f64::consts::PI * ((step - 14) as f64) / 4.0).sin() * 3.2;
@@ -72,10 +71,8 @@ fn main() {
             0.0
         };
 
-        // Predict state forward using control model
         filter.predict(control_input).unwrap();
 
-        // 2. Generate simulated raw barometer reading
         let raw_measurement = if step == 8 {
             // Severe static pressure port glitch (+25.0m sudden spike)
             true_altitude + 25.0
@@ -89,7 +86,6 @@ fn main() {
             true_altitude + pseudo_noise
         };
 
-        // 3. Update filter (using None to leverage fail-closed default 3-sigma gate)
         let (estimated, status) = match filter.update(raw_measurement, None) {
             Ok(est) => {
                 accepted_count += 1;

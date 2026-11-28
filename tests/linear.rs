@@ -106,10 +106,8 @@ mod linear {
             )
             .unwrap();
             f.update(&[5.0, 5.0], None).unwrap();
-            // Symmetry: off-diagonals match on both triangles.
             assert!((f.p[0][1] - f.p[1][0]).abs() < 1e-9, "off-diag mismatch");
             assert!((f.p[0][1]).abs() < 1e-9, "off-diag = {}", f.p[0][1]);
-            // Diagonals: analytic 0.50, and strictly positive (PSD lower bound).
             assert!((f.p[0][0] - 0.50).abs() < 1e-9, "p00 = {}", f.p[0][0]);
             assert!((f.p[1][1] - 0.50).abs() < 1e-9, "p11 = {}", f.p[1][1]);
         }
@@ -222,7 +220,6 @@ mod linear {
                 [0.0, 0.0, 0.01, 0.0],
                 [0.0, 0.0, 0.01, 0.0],
             ];
-            // Measure position x and position y
             let h_mat = [[1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
             let r_mat = [[0.25, 0.02], [0.02, 0.25]];
 
@@ -232,11 +229,9 @@ mod linear {
             let z = [10.15, 19.95];
             let updated_state = kf.update(&z, Some(DEFAULT_OUTLIER_GATE_SIGMA)).unwrap();
 
-            // State moves toward measurement
             assert!((updated_state[0] - 10.15).abs() < 1.0);
             assert!((updated_state[2] - 19.95).abs() < 1.0);
 
-            // Verify covariance symmetry P[i][j] == P[j][i]
             for i in 0..4 {
                 for j in 0..4 {
                     assert!(
@@ -248,7 +243,6 @@ mod linear {
                         kf.p[j][i]
                     );
                 }
-                // Strict positive variance on diagonal
                 assert!(kf.p[i][i] > 0.0, "Diagonal variance non-positive at {}", i);
                 assert!(
                     kf.p[i][i] < p0[i][i] + 0.1,
@@ -263,16 +257,13 @@ mod linear {
     #[test]
     fn fail_closed_gating_behavior() {
         let mut f_scalar = ScalarKalmanFilter::new_resilient(0.0, 1.0, 0.01, 0.5).unwrap();
-        // 1000-sigma outlier passed with None: MUST be rejected by default 3-sigma gate!
         let err = f_scalar.update(1000.0, None);
         assert_eq!(err, Err(FilterError::MeasurementGated));
         assert!((f_scalar.state() - 0.0).abs() < 1e-12);
 
-        // Explicit opt-out via Some(-1.0) allows through
         let accepted = f_scalar.update(1.0, Some(-1.0)).unwrap();
         assert!(accepted > 0.0);
 
-        // Same for LinearKalmanFilter
         let mut f_linear = LinearKalmanFilter::<1, 1>::new_resilient(
             [0.0],
             [[1.0]],

@@ -18,7 +18,6 @@ pub fn matmul<const M: usize, const K: usize, const N: usize>(
     b: &[[Real; N]; K],
     out: &mut [[Real; N]; M],
 ) {
-    // Zero out output buffer
     for row in out.iter_mut() {
         row.fill(0.0);
     }
@@ -126,23 +125,18 @@ pub fn joseph_form_covariance_update<const S: usize, const M: usize>(
     r: &[[Real; M]; M],
     out: &mut [[Real; S]; S],
 ) {
-    // 1. EP = E * P  (S x S)
     let mut ep = [[0.0; S]; S];
     matmul::<S, S, S>(e, p, &mut ep);
 
-    // 2. KR = K * R  (S x M)
     let mut kr = [[0.0; M]; S];
     matmul::<S, M, M>(k, r, &mut kr);
 
-    // 3. ep_et = (EP) * E^T (S x S)
     let mut ep_et = [[0.0; S]; S];
     matmul_transpose_b::<S, S, S>(&ep, e, &mut ep_et);
 
-    // 4. kr_kt = (KR) * K^T (S x S)
     let mut kr_kt = [[0.0; S]; S];
     matmul_transpose_b::<S, M, S>(&kr, k, &mut kr_kt);
 
-    // 5. Combine and enforce strict numerical symmetry
     for i in 0..S {
         out[i][i] = ep_et[i][i] + kr_kt[i][i];
         for j in 0..i {
@@ -163,15 +157,12 @@ pub fn propagate_covariance<const N: usize>(
     q_diag: &[Real; N],
     out: &mut [[Real; N]; N],
 ) {
-    // 1. FP = F * P
     let mut fp = [[0.0; N]; N];
     matmul::<N, N, N>(f, p, &mut fp);
 
-    // 2. P_next = (FP) * F^T
     let mut next_p = [[0.0; N]; N];
     matmul_transpose_b::<N, N, N>(&fp, f, &mut next_p);
 
-    // 3. Add diagonal process noise and enforce numerical symmetry
     for i in 0..N {
         out[i][i] = next_p[i][i] + q_diag[i];
         for j in 0..i {
@@ -181,10 +172,6 @@ pub fn propagate_covariance<const N: usize>(
         }
     }
 }
-
-// ============================================================================
-// Scalar Fallbacks (Portable, Cache-Friendly Row-Major Kernels)
-// ============================================================================
 
 #[inline]
 pub fn matmul_scalar<const M: usize, const K: usize, const N: usize>(
@@ -243,10 +230,6 @@ pub fn matmul_transpose_b_scalar<const M: usize, const K: usize, const N: usize>
         }
     }
 }
-
-// ============================================================================
-// x86_64 AVX2 + FMA Kernels
-// ============================================================================
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2,fma")]
@@ -395,10 +378,6 @@ unsafe fn matmul_transpose_b_avx2<const M: usize, const K: usize, const N: usize
         }
     }
 }
-
-// ============================================================================
-// ARM AArch64 NEON Kernels
-// ============================================================================
 
 #[cfg(target_arch = "aarch64")]
 unsafe fn matmul_neon<const M: usize, const K: usize, const N: usize>(

@@ -44,10 +44,8 @@ fn main() {
     for step in 1..=total_steps {
         let true_altitude = step as f64 * climb_rate;
 
-        // Predict state forward
         filter.predict(climb_rate * dt).unwrap();
 
-        // Introduce simulated sensor noise and occasional adversarial spoofing spikes
         let raw_measurement = if step == 12 {
             // Simulated GPS/Baro Spoofing Attack (+150m instant jump)
             true_altitude + 150.0
@@ -60,7 +58,6 @@ fn main() {
             true_altitude + noise
         };
 
-        // 3-Sigma Chi-square Outlier Rejection Gating
         let (estimated, status) = match filter.update(raw_measurement, Some(3.0)) {
             Ok(est) => {
                 accepted_count += 1;
@@ -68,7 +65,6 @@ fn main() {
             }
             Err(FilterError::MeasurementGated) => {
                 rejected_count += 1;
-                // On rejected anomaly, state continues safely from prediction
                 (filter.state(), "SPOOF REJECT")
             }
             Err(FilterError::NumericalInstability) => {

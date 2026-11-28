@@ -77,10 +77,6 @@ impl From<FusionStatus> for AegisFusionStatusCode {
     }
 }
 
-// ----------------------------------------------------------------------------
-// 1. Scalar Kalman Filter C-FFI
-// ----------------------------------------------------------------------------
-
 /// C-compatible handle for 1D Scalar Kalman Filter.
 #[repr(C)]
 pub struct AegisScalarFilter {
@@ -237,10 +233,6 @@ pub unsafe extern "C" fn aegis_scalar_filter_get_variance(
     (*filter).inner.variance()
 }
 
-// ----------------------------------------------------------------------------
-// 2. H-Infinity Minimax Robust Filter C-FFI
-// ----------------------------------------------------------------------------
-
 /// C-compatible handle for 1D Robust H-Infinity Filter.
 #[repr(C)]
 pub struct AegisHInfFilter {
@@ -346,10 +338,6 @@ pub unsafe extern "C" fn aegis_h_inf_filter_get_bound(filter: *const AegisHInfFi
     }
     (*filter).inner.bound()
 }
-
-// ----------------------------------------------------------------------------
-// 3. Multi-Sensor FDIR Fusion Engine (4-Sensor Flight Array) C-FFI
-// ----------------------------------------------------------------------------
 
 /// C-compatible handle for 4-Sensor FDIR Fusion Engine.
 #[repr(C)]

@@ -67,10 +67,11 @@ impl core::fmt::Display for FilterError {
 impl std::error::Error for FilterError {}
 
 /// Trait providing safe, deterministic `#![no_std]` math operations for floating-point types.
-pub trait FloatOps {
+pub trait FloatOps: Sized {
     fn is_valid_float(&self) -> bool;
     fn abs_val(self) -> Self;
     fn sqrt_val(self) -> Self;
+    fn sin_cos_val(self) -> (Self, Self);
 }
 
 impl FloatOps for f64 {
@@ -110,6 +111,40 @@ impl FloatOps for f64 {
                 }
             }
             curr
+        }
+    }
+
+    #[inline]
+    fn sin_cos_val(self) -> (f64, f64) {
+        #[cfg(feature = "std")]
+        {
+            self.sin_cos()
+        }
+        #[cfg(not(feature = "std"))]
+        {
+            // Range-reduce to [-pi, pi] and evaluate degree-9 minimax/Taylor series.
+            const PI: f64 = core::f64::consts::PI;
+            const TAU: f64 = core::f64::consts::TAU;
+            let k = self / TAU;
+            let k_round = if k >= 0.0 {
+                (k + 0.5) as i64
+            } else {
+                (k - 0.5) as i64
+            };
+            let x = self - (k_round as f64) * TAU;
+            let (x, sign_cos) = if x > PI * 0.5 {
+                (PI - x, -1.0)
+            } else if x < -PI * 0.5 {
+                (-PI - x, -1.0)
+            } else {
+                (x, 1.0)
+            };
+            let x2 = x * x;
+            let sin =
+                x * (1.0 - x2 / 6.0 * (1.0 - x2 / 20.0 * (1.0 - x2 / 42.0 * (1.0 - x2 / 72.0))));
+            let cos = sign_cos
+                * (1.0 - x2 * 0.5 * (1.0 - x2 / 12.0 * (1.0 - x2 / 30.0 * (1.0 - x2 / 56.0))));
+            (sin, cos)
         }
     }
 }
@@ -152,5 +187,11 @@ impl FloatOps for f32 {
             }
             curr
         }
+    }
+
+    #[inline]
+    fn sin_cos_val(self) -> (f32, f32) {
+        let (s, c) = (self as f64).sin_cos_val();
+        (s as f32, c as f32)
     }
 }

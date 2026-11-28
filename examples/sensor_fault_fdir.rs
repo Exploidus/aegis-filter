@@ -50,7 +50,6 @@ fn main() {
         let true_alt = (step as f64) * climb_rate;
         fusion.predict(climb_rate).unwrap();
 
-        // 1. Barometer measurement (nominal with small noise)
         let baro_reading = true_alt + 0.15;
         let s1 = fusion
             .fuse(SensorMeasurement {
@@ -69,7 +68,6 @@ fn main() {
             s1
         );
 
-        // 2. GPS measurement (injected with an adversarial RF spoofing attack at step 8 & 9)
         let gps_reading = if step == 8 || step == 9 {
             true_alt + 250.0 // Spoofed spike
         } else {
@@ -93,7 +91,6 @@ fn main() {
             s2
         );
 
-        // 3. LiDAR measurement (valid only below 25m)
         if true_alt <= 25.0 {
             let lidar_reading = true_alt + 0.02;
             let s3 = fusion

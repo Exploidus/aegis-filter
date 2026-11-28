@@ -13,7 +13,6 @@ mod c_ffi {
         };
 
         unsafe {
-            // Null pointer safety
             assert_eq!(
                 aegis_scalar_filter_init(core::ptr::null_mut(), 0.0, 1.0, 0.01, 0.5),
                 AegisStatusCode::NullPointer
@@ -34,19 +33,15 @@ mod c_ffi {
             assert!((aegis_scalar_filter_get_state(&filter) - out).abs() < 1e-12);
             assert!(aegis_scalar_filter_get_variance(&filter) > 0.0);
 
-            // Rejection of adversary spike
             let status = aegis_scalar_filter_update(&mut filter, 9999.0, 3.0, &mut out);
             assert_eq!(status, AegisStatusCode::MeasurementGated);
 
-            // Test fail-closed default gate configuration
             let status = aegis_scalar_filter_set_default_gate(&mut filter, 3.0);
             assert_eq!(status, AegisStatusCode::Ok);
 
-            // Passing 0.0 falls back to configured 3.0 default gate -> rejects spike
             let status = aegis_scalar_filter_update(&mut filter, 9999.0, 0.0, &mut out);
             assert_eq!(status, AegisStatusCode::MeasurementGated);
 
-            // Passing explicit AEGIS_GATE_DISABLE (-1.0) allows through
             let status =
                 aegis_scalar_filter_update(&mut filter, 1.05, AEGIS_GATE_DISABLE, &mut out);
             assert_eq!(status, AegisStatusCode::Ok);
@@ -91,7 +86,6 @@ mod c_ffi {
             assert_eq!(status, AegisStatusCode::Ok);
             let mut fusion = fusion.assume_init();
 
-            // Register Sensor 1
             let status = aegis_fusion4_register_sensor(&mut fusion, 1, 0.2, 2, 3.0, 2);
             assert_eq!(status, AegisStatusCode::Ok);
 

@@ -31,20 +31,15 @@ fn test_matrix_norms() {
 
 #[test]
 fn test_identity_and_scaled_diagonal_condition_number() {
-    // Identity matrix has condition number exactly 1.0
     let eye3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     let cond = matrix_condition_number(&eye3).unwrap();
     assert!((cond - 1.0).abs() < 1e-12);
 
-    // Diagonal matrix with scale differences
-    // diag([100.0, 1.0, 0.01]) -> cond = 100.0 / 0.01 = 10000.0
     let diag = [[100.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.01]];
     let cond_diag = matrix_condition_number(&diag).unwrap();
     assert!((cond_diag - 10000.0).abs() < 1e-6);
 
-    // Well-conditioned validation against default threshold
     assert!(check_matrix_conditioning(&diag, DEFAULT_MAX_CONDITION_NUMBER).is_ok());
-    // Should fail if threshold is tighter than 10000
     assert_eq!(
         check_matrix_conditioning(&diag, 5000.0),
         Err(FilterError::InvalidCovariance)
@@ -111,33 +106,28 @@ fn test_ill_conditioned_covariance_rejection() {
     let cond = matrix_condition_number(&extreme_cov).unwrap();
     assert!(cond >= 1e7);
 
-    // Must be rejected by check_matrix_conditioning
     let res = check_matrix_conditioning(&extreme_cov, 1e6);
     assert_eq!(res, Err(FilterError::InvalidCovariance));
 }
 
 #[test]
 fn test_singular_and_non_finite_matrices() {
-    // Singular rank-deficient matrix (collinear rows)
     let singular = [[1.0, 2.0], [2.0, 4.0]];
     let res = matrix_condition_number(&singular);
     assert_eq!(res, Err(FilterError::NumericalInstability));
 
-    // Matrix with NaN / Inf
     let nan_mat = [[f64::NAN as Real, 0.0], [0.0, 1.0]];
     assert_eq!(
         matrix_condition_number(&nan_mat),
         Err(FilterError::NonFiniteInput)
     );
 
-    // Non-symmetric covariance matrix must be rejected by check_matrix_conditioning
     let asymmetric = [[1.0, 0.5], [0.1, 1.0]];
     assert_eq!(
         check_matrix_conditioning(&asymmetric, 1e6),
         Err(FilterError::InvalidCovariance)
     );
 
-    // Negative diagonal variance must be rejected
     let neg_var = [[-1.0, 0.0], [0.0, 1.0]];
     assert_eq!(
         check_matrix_conditioning(&neg_var, 1e6),
@@ -147,7 +137,6 @@ fn test_singular_and_non_finite_matrices() {
 
 #[test]
 fn test_linear_kalman_filter_conditioning_methods() {
-    // 2-state linear filter
     let f = LinearKalmanFilter::<2, 1>::new(
         [0.0, 0.0],
         [[1.0, 0.0], [0.0, 2.0]],
@@ -179,7 +168,6 @@ fn test_unscented_kalman_filter_conditioning_methods() {
     .unwrap();
 
     let cond = ukf.condition_number().unwrap();
-    // diag([5.0, 0.5]) -> cond = 10.0
     assert!((cond - 10.0).abs() < 1e-6);
     assert!(ukf.is_well_conditioned());
 }
@@ -208,7 +196,6 @@ fn test_eskf_covariance_conditioning_methods() {
     let eskf = ErrorStateKalmanFilter::new(nominal, diag_cov, noise, gravity).unwrap();
 
     let cond = eskf.condition_number().unwrap();
-    // max = 100, min = 0.1 -> cond = 1000.0
     assert!((cond - 1000.0).abs() < 1e-3);
     assert!(eskf.is_well_conditioned());
     assert!(eskf.check_conditioning(5000.0).is_ok());

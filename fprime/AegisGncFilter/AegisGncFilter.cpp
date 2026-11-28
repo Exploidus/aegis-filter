@@ -91,7 +91,6 @@ namespace Gnc {
         return;
     }
 
-    // Emit live telemetry to NASA F Prime downlink
     double currentState = aegis_fusion4_get_state(&this->m_fusion);
     double currentVar = aegis_fusion4_get_variance(&this->m_fusion);
     double health1 = aegis_fusion4_get_sensor_health(&this->m_fusion, 1);
@@ -114,7 +113,6 @@ namespace Gnc {
         return;
     }
 
-    // Unpack sensor packet: [U8 sensorId][F64 rawValue]
     U8* data = sendBuffer.getData();
     U8 sensorId = data[0];
     F64 rawValue = 0.0;
@@ -133,26 +131,21 @@ namespace Gnc {
         return;
     }
 
-    // Automated FDIR Fault Detection and Isolation Handlers
     switch (fusionStatus) {
         case AEGIS_FUSION_FUSED:
-            // Nominal fusion update
             break;
 
         case AEGIS_FUSION_GATED:
-            // Chi-square outlier rejected (spoofing / adversarial glitch)
             this->m_gatedCount++;
             this->log_WARNING_LO_SensorAnomalyGated(sensorId, rawValue);
             break;
 
         case AEGIS_FUSION_QUARANTINED:
-            // Multi-anomaly threshold reached: isolate sensor
             this->m_gatedCount++;
             this->log_WARNING_HI_SensorQuarantined(sensorId);
             break;
 
         case AEGIS_FUSION_RECOVERED:
-            // Auto-recovery condition met: sensor unquarantined
             this->log_ACTIVITY_HI_SensorRecovered(sensorId);
             break;
 

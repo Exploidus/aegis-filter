@@ -175,7 +175,6 @@ impl<const N: usize> MultiSensorFusion1D<N> {
             return Err(FilterError::NonFiniteInput);
         }
 
-        // Find matching registered sensor
         let mut target_sensor_idx = None;
         for (i, slot) in self.sensors.iter().enumerate() {
             if let Some(ref s) = slot {
@@ -220,7 +219,6 @@ impl<const N: usize> MultiSensorFusion1D<N> {
             return Ok(FusionStatus::IgnoredQuarantined);
         }
 
-        // Calculate innovation and innovation variance
         let innovation = measurement.value - self.x;
         let s = self.p + sensor.variance;
         if s <= 1e-15 || !s.is_valid_float() {
@@ -228,7 +226,6 @@ impl<const N: usize> MultiSensorFusion1D<N> {
         }
         let sigma_bound = sensor.gate_threshold * s.sqrt_val();
 
-        // Check innovation gate
         if innovation.abs_val() > sigma_bound {
             sensor.anomaly_count += 1;
             sensor.health_score = (sensor.health_score * 0.5).max(0.0);
@@ -243,14 +240,12 @@ impl<const N: usize> MultiSensorFusion1D<N> {
             return Ok(FusionStatus::Gated);
         }
 
-        // Measurement passed gate - reset consecutive anomaly streak and update covariance
         sensor.anomaly_count = 0;
         sensor.health_score = (sensor.health_score + 0.1).min(1.0);
 
         let k = self.p / s;
         self.x += k * innovation;
 
-        // Joseph Form: P = (1 - K) * P * (1 - K) + K * R * K
         let one_minus_k = 1.0 - k;
         self.p = (one_minus_k * self.p * one_minus_k) + (k * sensor.variance * k);
 

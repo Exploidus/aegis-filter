@@ -57,8 +57,6 @@ fn main() {
     println!("- Voltage Sensor Noise: Gaussian standard deviation sigma = 15 mV");
     println!("- Injected Fault (Step 70): Transient sensor glitch / rail dropout (+3.5 V spike)\n");
 
-    // Initialize 2D UKF:
-    // State x = [SOC, V1]
     let initial_x = [0.50, 0.0]; // Biased estimate: 50% SOC, 0V polarization
     let initial_p = [
         [0.05, 0.0], // Initial variance for SOC: high uncertainty
@@ -73,7 +71,6 @@ fn main() {
     let mut ukf = UnscentedKalmanFilter2D::new(initial_x, initial_p, q, r_measurement_variance)
         .expect("Failed to initialize Unscented Kalman Filter for SOC estimation");
 
-    // Ground truth state simulation
     let mut true_soc = 0.85;
     let mut true_v1 = 0.0;
 
@@ -96,7 +93,6 @@ fn main() {
             -2.0 // Regenerative charge pulse (Amps)
         };
 
-        // --- Ground Truth Physics Update ---
         true_soc -= (current * DT_SECONDS) / CAPACITY_AS;
         let exp_decay = (-DT_SECONDS / TAU_SECONDS).exp();
         true_v1 = exp_decay * true_v1 + R1_OHMS * (1.0 - exp_decay) * current;
@@ -112,8 +108,6 @@ fn main() {
             measured_voltage += 3.5; // Massive out-of-band +3.5V spike
         }
 
-        // --- UKF Predict Step ---
-        // State transition f(x, dt): Coulomb counting + RC exponential decay
         ukf.predict(DT_SECONDS, |x, _dt| {
             let soc_next = x[0] - (current * DT_SECONDS) / CAPACITY_AS;
             let v1_next = exp_decay * x[1] + R1_OHMS * (1.0 - exp_decay) * current;
@@ -121,8 +115,6 @@ fn main() {
         })
         .expect("UKF state prediction failed");
 
-        // --- UKF Measurement Update Step ---
-        // Observation h(x) -> terminal voltage = OCV(SOC) - V1 - I * R0
         let gate_sigma = Some(3.5); // 3.5-sigma Mahalanobis outlier gating
         let update_res = ukf.update(
             measured_voltage,
@@ -180,7 +172,6 @@ fn main() {
     );
     println!("- Final residual error:    {:.3}%", final_error_percent);
 
-    // Validation asserts:
     assert_eq!(
         rejected_count, 1,
         "Expected exactly 1 sensor spike to be rejected by innovation gating"
