@@ -68,7 +68,6 @@ impl DualRateFadingConfig {
 /// - **Slow rate**: A sliding-window innovation covariance $\hat{C}_k$ over `W` samples that scales
 ///   process noise $Q$ when normalized innovations persistently exceed statistical bounds.
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct DualRateFadingKalmanFilter<const S: usize, const M: usize, const W: usize> {
     x: [Real; S],
     p: [[Real; S]; S],
@@ -79,9 +78,7 @@ pub struct DualRateFadingKalmanFilter<const S: usize, const M: usize, const W: u
     config: DualRateFadingConfig,
     lambda: Real,
     q_scale: Real,
-    #[cfg_attr(feature = "serde", serde(skip))]
     y_window: [[Real; M]; W],
-    #[cfg_attr(feature = "serde", serde(skip))]
     nis_window: [Real; W],
     window_head: usize,
     window_count: usize,
