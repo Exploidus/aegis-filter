@@ -26,6 +26,7 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 
 pub mod common;
 pub mod eskf;
+pub mod fading;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod fusion;
@@ -43,6 +44,7 @@ pub use eskf::{
     ErrorStateKalmanFilter, EskfNoiseParameters, EskfNominalState, Quaternion, Vector3,
     EARTH_GRAVITY_Z_UP,
 };
+pub use fading::{DualRateFadingConfig, DualRateFadingKalmanFilter};
 pub use fusion::{FusionStatus, MultiSensorFusion1D, SensorMeasurement, SensorSource};
 pub use linear::{
     check_matrix_conditioning, invert_matrix, matrix_condition_number, matrix_norm_1,
