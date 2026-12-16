@@ -32,8 +32,10 @@ pub mod ffi;
 pub mod fusion;
 pub mod linear;
 pub mod mekf;
+pub mod oosm;
 pub mod robust;
 pub mod simd;
+pub mod srif;
 pub mod stats;
 pub mod unscented;
 
@@ -54,7 +56,9 @@ pub use mekf::{
     quaternion_from_rotation_vector_exact, GibbsVector, MekfNoiseParameters,
     MultiplicativeExtendedKalmanFilter, QUATERNION_DIVERGENCE_LIMIT, QUATERNION_NORM_TOLERANCE,
 };
+pub use oosm::{HistoryEntry, OosmBuffer};
 pub use robust::{AdaptiveFilter1D, HInfinityFilter1D};
 pub use simd::{joseph_form_covariance_update, matmul, matmul_transpose_b, propagate_covariance};
+pub use srif::SquareRootKalmanFilter;
 pub use stats::WindowedStats;
 pub use unscented::UnscentedKalmanFilter2D;
