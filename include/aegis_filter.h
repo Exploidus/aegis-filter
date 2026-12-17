@@ -26,7 +26,7 @@ typedef float aegis_real;
 #define AEGIS_DEFAULT_GATE_SIGMA 3.0f
 #define AEGIS_GATE_DISABLE       (-1.0f)
 #else
-typedef aegis_real aegis_real;
+typedef double aegis_real;
 #define AEGIS_DEFAULT_GATE_SIGMA 3.0
 #define AEGIS_GATE_DISABLE       (-1.0)
 #endif
