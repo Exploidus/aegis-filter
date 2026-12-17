@@ -40,4 +40,7 @@ opt-level = 3
 lto = true
 codegen-units = 1
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 

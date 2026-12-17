@@ -38,6 +38,8 @@ pub mod simd;
 pub mod srif;
 pub mod stats;
 pub mod unscented;
+#[cfg(kani)]
+mod verification;
 
 pub use common::{
     FilterError, FloatOps, Real, DEFAULT_MAX_CONDITION_NUMBER, DEFAULT_OUTLIER_GATE_SIGMA,

@@ -1,0 +1,25 @@
+name: "Formal Verification (Kani)"
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/verification.rs'
+      - '.github/workflows/kani.yml'
+
+jobs:
+  kani:
+    name: "Kani Model Checker"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Kani
+        uses: model-checking/kani-github-action@v1
+
+      - name: Run Kani Proofs
+        run: cargo kani --harness verify_scalar_kalman_predict_preserves_psd
