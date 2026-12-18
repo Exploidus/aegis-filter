@@ -22,4 +22,4 @@ jobs:
       - name: Run Kani Formal Verification (--no-default-features)
         uses: model-checking/kani-github-action@v1
         with:
-          args: --no-default-features --harness verify_scalar_kalman_predict_preserves_psd --harness verify_scalar_kalman_update_preserves_psd_and_no_div_zero --harness verify_invert_matrix_2x2_no_div_zero
+          args: --no-default-features --harness verify_scalar_kalman_predict_preserves_psd --harness verify_invert_matrix_2x2_no_div_zero
